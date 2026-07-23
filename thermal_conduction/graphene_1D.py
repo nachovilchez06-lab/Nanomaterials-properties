@@ -1,8 +1,8 @@
 import sys, os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-from materials.Data import GRAPHENE
-from utils.plots import plot_results, save_data
+from materials.data import GRAPHENE
+from utils.plots import plot_results, save_data, animate_simulation
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -15,13 +15,13 @@ dx = 1e-8  # Spatial step size (1 nanometer)
 total_time = 10e-9  # Total simulation time (10 nanoseconds)
 T_initial = 300  # Initial temperature (300 K)
 T_boundary_left = 400  # Boundary temperature (400 K)
-T_boundary_right = 400  # Boundary temperature (400 K)
+T_boundary_right = 300  # Boundary temperature (300 K)
 kappa = GRAPHENE['thermal_conductivity']  # Thermal conductivity of graphene
 rho = GRAPHENE['density']  # Density of graphene
 Cp = GRAPHENE['specific_heat']  # Specific heat capacity of graphene
 alpha = kappa / (rho * Cp)  # Thermal diffusivity
 dt = 0.5 * dx**2 / alpha  # Adjust dt for stability
-def heat_graphene_1D(N, dx, dt, T_initial, T_boundary_left, T_boundary_right, alpha, total_time=total_time):
+def heat_graphene_1D(N, dx, dt, T_initial, T_boundary_left, T_boundary_right, alpha, total_time=total_time,save_every=50):
     """
     Resuelve la ecuación de difusión de calor 1D con diferencias finitas,
     con condiciones de frontera fijas (Dirichlet) en ambos extremos.
@@ -34,7 +34,8 @@ def heat_graphene_1D(N, dx, dt, T_initial, T_boundary_left, T_boundary_right, al
     assert r <= 0.5, f"Inestable: r={r:.3f}, reduce dt o aumenta dx"
 
     timesteps = int(total_time / dt)
-    print(f"dt = {dt:.3e} s | timesteps = {timesteps}")   # añade esto para ver el número
+    print(f"dt = {dt:.3e} s | timesteps = {timesteps}")   # añade esto para ver el númer
+    history = [T.copy()]  # Store the initial state
     for n in range(timesteps):
         T_new = T.copy()  # Create a copy to hold the new temperatures
             
@@ -42,9 +43,15 @@ def heat_graphene_1D(N, dx, dt, T_initial, T_boundary_left, T_boundary_right, al
         T_new[0] = T_boundary_left  # Reapply boundary conditions
         T_new[-1] = T_boundary_right  # Reapply boundary conditions
         T = T_new  # Update the temperature array for the next iteration
-    return T
+        if n % save_every == 0:
+            history.append(T.copy())
+
+    return T, history
  
 if __name__ == "__main__":
-    result = heat_graphene_1D(N, dx, dt, T_initial, T_boundary_left,
+    result, history = heat_graphene_1D(N, dx, dt, T_initial, T_boundary_left,
                                 T_boundary_right, alpha, total_time)
-    plot_results(result, material_name=GRAPHENE["name"], save=True)
+    #plot_results(result, material_name=GRAPHENE["name"], save=True, dx=dx)
+
+    save_data(result, filename="graphene_thermal_conduction")
+    animate_simulation(history, material_name=GRAPHENE["name"], interval_ms=100)
